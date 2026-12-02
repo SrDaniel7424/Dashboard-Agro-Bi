@@ -34,19 +34,20 @@ function FilterBar({
   return (
     <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">
+        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600 mr-1">
           <Filter className="w-4 h-4 text-indigo-600" />
           <span>Filtros:</span>
         </div>
 
-        
+        {/* Selector de Departamentos */}
         <div className="relative" ref={dropdownRef}>
           <button
             type="button"
+            aria-expanded={isDeptoOpen}
             onClick={() => setIsDeptoOpen((prev) => !prev)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-medium transition-all cursor-pointer ${
               filters.departamentos.length > 0
-                ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
@@ -65,7 +66,11 @@ function FilterBar({
                 return (
                   <label
                     key={depto}
-                    className="flex items-center gap-2.5 px-2.5 py-1.5 rounded hover:bg-slate-100 cursor-pointer text-xs text-slate-700"
+                    className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded cursor-pointer text-xs transition-colors ${
+                      isChecked
+                        ? 'bg-indigo-50 text-indigo-900 font-medium'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
                   >
                     <input
                       type="checkbox"
@@ -84,18 +89,19 @@ function FilterBar({
         <div className="hidden sm:block h-5 w-px bg-slate-200" />
 
         {/* Pills de Cultivo */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por cultivo">
           {cultivosUnicos.map((cultivo) => {
             const isSelected = filters.cultivos.includes(cultivo);
             return (
               <button
                 key={cultivo}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => onToggleFilter('cultivos', cultivo)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs ring-2 ring-emerald-500/25'
+                    : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
                 }`}
               >
                 {cultivo}
@@ -107,18 +113,19 @@ function FilterBar({
         <div className="hidden sm:block h-5 w-px bg-slate-200" />
 
         {/* Pills de Ciclo */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por ciclo">
           {ciclosUnicos.map((ciclo) => {
             const isSelected = filters.ciclos.includes(ciclo);
             return (
               <button
                 key={ciclo}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => onToggleFilter('ciclos', ciclo)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-blue-600 border-blue-700 text-white shadow-xs ring-2 ring-blue-500/25'
+                    : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
                 }`}
               >
                 {ciclo}
@@ -127,22 +134,13 @@ function FilterBar({
           })}
         </div>
 
-        {/* Botón Limpiar */}
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={onClearFilters}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Limpiar</span>
-          </button>
-        )}
+
       </div>
 
-      <div className="text-xs text-slate-500 shrink-0">
-        Mostrando <span className="font-semibold text-slate-800">{filteredCount}</span> de{' '}
-        <span className="font-semibold text-slate-800">{totalCount}</span> registros
+      <div className="text-xs text-slate-600 shrink-0">
+        Mostrando{' '}
+        <span className="font-semibold text-slate-900">{filteredCount}</span> de{' '}
+        <span className="font-semibold text-slate-900">{totalCount}</span> registros
       </div>
     </div>
   );
