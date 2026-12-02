@@ -1,4 +1,11 @@
-import { MoreVertical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  MoreVertical,
+  ArrowUpRight,
+  ArrowDownRight,
+  Copy,
+  Check,
+} from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -9,27 +16,84 @@ import {
 } from 'recharts';
 
 function KpiRow({ data }) {
-  const totalRetraso = data.reduce((acc, item) => acc + item.retrasoHoras, 0);
-  const totalToneladas = data.reduce(
-    (acc, item) => acc + item.toneladasProducidas,
+  const [openMenu, setOpenMenu] = useState(null);
+  const [copiedKey, setCopiedKey] = useState(null);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+
+    function handleClickOutside(event) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target)
+      ) {
+        setOpenMenu(null);
+        return;
+      }
+
+      const clickedInsideMenuOrTrigger =
+        event.target.closest('[data-kpi-popover="true"]') ||
+        event.target.closest('[data-kpi-trigger="true"]');
+
+      if (!clickedInsideMenuOrTrigger) {
+        setOpenMenu(null);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [openMenu]);
+
+  const totalRetrasoExacto = data.reduce(
+    (acc, item) => acc + (Number(item.retrasoHoras) || 0),
     0
   );
-  const totalMeta = data.reduce((acc, item) => acc + item.metaToneladas, 0);
-  const totalHectareas = data.reduce(
-    (acc, item) => acc + item.hectareasCosechadas,
+  const totalToneladasExactas = data.reduce(
+    (acc, item) => acc + (Number(item.toneladasProducidas) || 0),
+    0
+  );
+  const totalMetaExacta = data.reduce(
+    (acc, item) => acc + (Number(item.metaToneladas) || 0),
+    0
+  );
+  const totalHectareasExactas = data.reduce(
+    (acc, item) => acc + (Number(item.hectareasCosechadas) || 0),
     0
   );
 
-  const promedioEficiencia =
+  const promedioEficienciaExacto =
     data.length === 0
       ? 0
-      : data.reduce((acc, item) => acc + item.eficienciaDistribucionPct, 0) /
-        data.length;
+      : data.reduce(
+          (acc, item) => acc + (Number(item.eficienciaDistribucionPct) || 0),
+          0
+        ) / data.length;
 
-  const cumplimientoPct =
-    totalMeta === 0 ? 0 : ((totalToneladas / totalMeta) * 100).toFixed(1);
+  const cumplimientoExacto =
+    totalMetaExacta === 0 ? 0 : (totalToneladasExactas / totalMetaExacta) * 100;
+  const cumplimientoPct = cumplimientoExacto.toFixed(1);
+  const metaSuperada = cumplimientoExacto > 100;
 
-  // Agrupamos por mes para que los sparklines dibujen una tendencia limpia de 6 puntos
+  function toggleMenu(key) {
+    setOpenMenu((prev) => (prev === key ? null : key));
+  }
+
+  async function handleCopy(key, textoACopiar) {
+    try {
+      await navigator.clipboard.writeText(String(textoACopiar));
+      setCopiedKey(key);
+      setTimeout(() => {
+        setCopiedKey((current) => (current === key ? null : current));
+        setOpenMenu((current) => (current === key ? null : current));
+      }, 900);
+    } catch {
+      // Evita interrumpir la interfaz si el navegador restringe el portapapeles
+    }
+  }
+
   const monthlyMap = data.reduce((acc, item) => {
     if (!acc[item.fecha]) {
       acc[item.fecha] = {
@@ -41,10 +105,10 @@ function KpiRow({ data }) {
         count: 0,
       };
     }
-    acc[item.fecha].retraso += item.retrasoHoras;
-    acc[item.fecha].toneladas += item.toneladasProducidas;
-    acc[item.fecha].hectareas += item.hectareasCosechadas;
-    acc[item.fecha].eficienciaSum += item.eficienciaDistribucionPct;
+    acc[item.fecha].retraso += Number(item.retrasoHoras) || 0;
+    acc[item.fecha].toneladas += Number(item.toneladasProducidas) || 0;
+    acc[item.fecha].hectareas += Number(item.hectareasCosechadas) || 0;
+    acc[item.fecha].eficienciaSum += Number(item.eficienciaDistribucionPct) || 0;
     acc[item.fecha].count += 1;
     return acc;
   }, {});
@@ -60,168 +124,384 @@ function KpiRow({ data }) {
     }));
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-      {/* Tarjeta 1: Retraso en Horas (Índigo) */}
-      <div className="bg-indigo-600 rounded-lg p-5 text-white shadow-xs flex flex-col justify-between h-40">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold">
-                {totalRetraso.toFixed(2)} hrs
+    <div
+      ref={containerRef}
+      className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5"
+    >
+      {/* Tarjeta 1: Retraso en Horas */}
+      <div className="relative bg-white rounded-xl border border-slate-200 border-t-4 border-t-rose-700 p-5 text-slate-900 shadow-2xs flex flex-col justify-between min-h-44">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="text-2xl font-bold text-slate-900">
+                {totalRetrasoExacto.toFixed(2)} hrs
               </span>
-              <span className="text-xs text-indigo-200 flex items-center">
-                (Logística <ArrowDownRight className="w-3.5 h-3.5" />)
+              <span className="text-xs font-medium text-rose-700 inline-flex items-center">
+                Logística <ArrowDownRight className="w-3.5 h-3.5" />
               </span>
             </div>
-            <p className="text-sm text-indigo-100 mt-0.5">
+            <p className="text-sm font-semibold text-slate-800 mt-0.5">
               Suma de Retraso en Ruta
             </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Horas acumuladas de demora en entregas.
+            </p>
           </div>
-          <MoreVertical className="w-4 h-4 text-indigo-200 shrink-0" />
+
+          <button
+            type="button"
+            data-kpi-trigger="true"
+            onClick={() => toggleMenu('retraso')}
+            aria-label="Opciones de Suma de Retraso en Ruta"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
         </div>
 
-        <div className="h-14 w-full">
+        {openMenu === 'retraso' && (
+          <div
+            data-kpi-popover="true"
+            className="absolute right-4 top-12 z-20 w-60 rounded-xl border border-slate-200 bg-white p-3 text-slate-800 shadow-lg"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Detalle exacto
+            </p>
+            <p className="mt-1 text-xs font-semibold text-slate-900">
+              {totalRetrasoExacto} horas acumuladas
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              En {data.length} {data.length === 1 ? 'registro' : 'registros'}.
+            </p>
+            <button
+              type="button"
+              onClick={() => handleCopy('retraso', totalRetrasoExacto)}
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-200 cursor-pointer"
+            >
+              {copiedKey === 'retraso' ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Copiado</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copiar valor exacto</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        <div className="h-14 w-full mt-2">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={sparklineData}>
               <Tooltip
+                formatter={(value) => [`${value} hrs`, 'Retraso']}
                 contentStyle={{
-                  backgroundColor: '#1e1b4b',
+                  backgroundColor: '#0f172a',
                   border: 'none',
                   borderRadius: '6px',
                   fontSize: '11px',
                   color: '#fff',
                 }}
+                itemStyle={{ color: '#fff' }}
+                labelStyle={{ color: '#cbd5e1', fontWeight: 600 }}
               />
               <Area
                 type="monotone"
                 dataKey="retraso"
-                stroke="rgba(255,255,255,0.75)"
+                stroke="#be123c"
                 strokeWidth={2}
-                fill="transparent"
+                fill="rgba(190, 18, 60, 0.08)"
+                dot={sparklineData.length === 1 ? { r: 3, fill: '#be123c' } : false}
               />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="bg-sky-500 rounded-lg p-5 text-white shadow-xs flex flex-col justify-between h-40">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold">
-                {totalToneladas.toLocaleString('es-HN')} t
+      {/* Tarjeta 2: Toneladas Producidas */}
+      <div className="relative bg-white rounded-xl border border-slate-200 border-t-4 border-t-emerald-700 p-5 text-slate-900 shadow-2xs flex flex-col justify-between min-h-44">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-2xl font-bold text-slate-900">
+                {totalToneladasExactas.toLocaleString('es-HN')} t
               </span>
-              <span className="text-xs text-sky-100 flex items-center">
-                ({cumplimientoPct}% meta <ArrowUpRight className="w-3.5 h-3.5" />)
+              <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                {cumplimientoPct}% meta
+                <ArrowUpRight className="w-3 h-3" />
               </span>
             </div>
-            <p className="text-sm text-sky-100 mt-0.5">
+            <p className="text-sm font-semibold text-slate-800 mt-0.5">
               Toneladas Producidas
             </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Volumen cosechado frente a la meta prevista.
+            </p>
           </div>
-          <MoreVertical className="w-4 h-4 text-sky-100 shrink-0" />
+
+          <button
+            type="button"
+            data-kpi-trigger="true"
+            onClick={() => toggleMenu('toneladas')}
+            aria-label="Opciones de Toneladas Producidas"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
         </div>
 
-        <div className="h-14 w-full">
+        {openMenu === 'toneladas' && (
+          <div
+            data-kpi-popover="true"
+            className="absolute right-4 top-12 z-20 w-64 rounded-xl border border-slate-200 bg-white p-3 text-slate-800 shadow-lg"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Detalle exacto
+            </p>
+            <p className="mt-1 text-xs font-semibold text-slate-900">
+              {totalToneladasExactas} t producidas / {totalMetaExacta} t meta
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Cumplimiento exacto: {cumplimientoExacto.toFixed(4)}%
+              {metaSuperada ? ' (Meta superada)' : ''}
+            </p>
+            <button
+              type="button"
+              onClick={() => handleCopy('toneladas', totalToneladasExactas)}
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-200 cursor-pointer"
+            >
+              {copiedKey === 'toneladas' ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Copiado</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copiar toneladas exactas</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        <div className="h-14 w-full mt-2">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={sparklineData}>
               <Tooltip
+                formatter={(value) => [
+                  `${Number(value).toLocaleString('es-HN')} t`,
+                  'Producción',
+                ]}
                 contentStyle={{
-                  backgroundColor: '#0c4a6e',
+                  backgroundColor: '#0f172a',
                   border: 'none',
                   borderRadius: '6px',
                   fontSize: '11px',
                   color: '#fff',
                 }}
+                itemStyle={{ color: '#fff' }}
+                labelStyle={{ color: '#cbd5e1', fontWeight: 600 }}
               />
               <Area
                 type="linear"
                 dataKey="toneladas"
-                stroke="rgba(255,255,255,0.85)"
+                stroke="#047857"
                 strokeWidth={2}
-                fill="transparent"
-                dot={{ r: 2.5, fill: '#ffffff' }}
+                fill="rgba(4, 120, 87, 0.08)"
+                dot={{ r: 2.5, fill: '#047857' }}
               />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="bg-amber-500 rounded-lg p-5 text-white shadow-xs flex flex-col justify-between h-40">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold">
-                {totalHectareas.toLocaleString('es-HN')} ha
+      {/* Tarjeta 3: Hectáreas Cosechadas */}
+      <div className="relative bg-white rounded-xl border border-slate-200 border-t-4 border-t-amber-600 p-5 text-slate-900 shadow-2xs flex flex-col justify-between min-h-44">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-2xl font-bold text-slate-900">
+                {totalHectareasExactas.toLocaleString('es-HN')} ha
               </span>
-              <span className="text-xs text-amber-100">
-                ({data.length} lotes)
+              <span className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                {data.length} {data.length === 1 ? 'lote' : 'lotes'}
               </span>
             </div>
-            <p className="text-sm text-amber-100 mt-0.5">
+            <p className="text-sm font-semibold text-slate-800 mt-0.5">
               Hectáreas Cosechadas
             </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Superficie total cubierta en la selección.
+            </p>
           </div>
-          <MoreVertical className="w-4 h-4 text-amber-100 shrink-0" />
+
+          <button
+            type="button"
+            data-kpi-trigger="true"
+            onClick={() => toggleMenu('hectareas')}
+            aria-label="Opciones de Hectáreas Cosechadas"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
         </div>
 
-        <div className="h-14 w-full">
+        {openMenu === 'hectareas' && (
+          <div
+            data-kpi-popover="true"
+            className="absolute right-4 top-12 z-20 w-60 rounded-xl border border-slate-200 bg-white p-3 text-slate-800 shadow-lg"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Detalle exacto
+            </p>
+            <p className="mt-1 text-xs font-semibold text-slate-900">
+              {totalHectareasExactas} hectáreas exactas
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Distribuidas en {data.length}{' '}
+              {data.length === 1 ? 'lote activo' : 'lotes activos'}.
+            </p>
+            <button
+              type="button"
+              onClick={() => handleCopy('hectareas', totalHectareasExactas)}
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-200 cursor-pointer"
+            >
+              {copiedKey === 'hectareas' ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Copiado</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copiar hectáreas exactas</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        <div className="h-14 w-full mt-2">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={sparklineData}>
               <Tooltip
+                formatter={(value) => [
+                  `${Number(value).toLocaleString('es-HN')} ha`,
+                  'Hectáreas',
+                ]}
                 contentStyle={{
-                  backgroundColor: '#78350f',
+                  backgroundColor: '#0f172a',
                   border: 'none',
                   borderRadius: '6px',
                   fontSize: '11px',
                   color: '#fff',
                 }}
+                itemStyle={{ color: '#fff' }}
+                labelStyle={{ color: '#cbd5e1', fontWeight: 600 }}
               />
               <Area
                 type="monotone"
                 dataKey="hectareas"
-                stroke="#ffffff"
+                stroke="#d97706"
                 strokeWidth={2}
-                fill="rgba(255,255,255,0.25)"
+                fill="rgba(217, 119, 6, 0.1)"
+                dot={sparklineData.length === 1 ? { r: 3, fill: '#d97706' } : false}
               />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="bg-rose-500 rounded-lg p-5 text-white shadow-xs flex flex-col justify-between h-40">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold">
-                {promedioEficiencia.toFixed(2)}%
+      {/* Tarjeta 4: Eficiencia de Distribución */}
+      <div className="relative bg-white rounded-xl border border-slate-200 border-t-4 border-t-slate-800 p-5 text-slate-900 shadow-2xs flex flex-col justify-between min-h-44">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="text-2xl font-bold text-slate-900">
+                {promedioEficienciaExacto.toFixed(2)}%
               </span>
-              <span className="text-xs text-rose-100 flex items-center">
-                (Promedio <ArrowUpRight className="w-3.5 h-3.5" />)
+              <span className="text-xs font-medium text-slate-600 inline-flex items-center">
+                Promedio <ArrowUpRight className="w-3.5 h-3.5" />
               </span>
             </div>
-            <p className="text-sm text-rose-100 mt-0.5">
+            <p className="text-sm font-semibold text-slate-800 mt-0.5">
               Eficiencia de Distribución
             </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Porcentaje promedio de entregas efectivas.
+            </p>
           </div>
-          <MoreVertical className="w-4 h-4 text-rose-100 shrink-0" />
+
+          <button
+            type="button"
+            data-kpi-trigger="true"
+            onClick={() => toggleMenu('eficiencia')}
+            aria-label="Opciones de Eficiencia de Distribución"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer shrink-0"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
         </div>
 
-        <div className="h-14 w-full">
+        {openMenu === 'eficiencia' && (
+          <div
+            data-kpi-popover="true"
+            className="absolute right-4 top-12 z-20 w-60 rounded-xl border border-slate-200 bg-white p-3 text-slate-800 shadow-lg"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Detalle exacto
+            </p>
+            <p className="mt-1 text-xs font-semibold text-slate-900">
+              {promedioEficienciaExacto.toFixed(4)}% promedio
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Calculado sobre {data.length}{' '}
+              {data.length === 1 ? 'registro' : 'registros'}.
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                handleCopy('eficiencia', promedioEficienciaExacto.toFixed(4))
+              }
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-200 cursor-pointer"
+            >
+              {copiedKey === 'eficiencia' ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Copiado</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copiar valor exacto</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        <div className="h-14 w-full mt-2">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={sparklineData}>
               <Tooltip
+                formatter={(value) => [`${value}%`, 'Eficiencia']}
                 contentStyle={{
-                  backgroundColor: '#881337',
+                  backgroundColor: '#0f172a',
                   border: 'none',
                   borderRadius: '6px',
                   fontSize: '11px',
                   color: '#fff',
                 }}
+                itemStyle={{ color: '#fff' }}
+                labelStyle={{ color: '#cbd5e1', fontWeight: 600 }}
               />
               <Bar
                 dataKey="eficiencia"
-                fill="rgba(255,255,255,0.4)"
+                fill="#334155"
                 radius={[2, 2, 0, 0]}
               />
             </BarChart>
